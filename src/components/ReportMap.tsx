@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from 'leaflet';
 import type { Report, Urgency } from '@/lib/types';
 import { URGENCY_CONFIG, STATUS_CONFIG, BUILDING_TYPES, SIGNS_OF_LIFE, HAZARDS_CONFIG } from '@/lib/types';
+import { timeAgo } from '@/lib/timeago';
 import 'leaflet/dist/leaflet.css';
 
 function FitBounds({ reports }: { reports: Report[] }) {
@@ -61,6 +62,72 @@ function createClusterIcon(cluster: any) {
     className: '',
     iconSize: L.point(dimensions, dimensions),
   });
+}
+
+function ReportUpdateButton({ reportId, onUpdated }: { reportId: string; onUpdated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+
+  async function handleUpdate() {
+    if (!note.trim()) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/reports/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: reportId, description: note }),
+      });
+      if (res.ok) {
+        setDone(true);
+        onUpdated();
+        setTimeout(() => { setOpen(false); setDone(false); setNote(''); }, 2000);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (done) return <p className="text-green-600 text-xs mt-2">✅ Actualizado</p>;
+
+  if (!open) {
+    return (
+      <button
+        onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+        className="mt-2 text-xs text-blue-600 underline"
+      >
+        Actualizar este reporte
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-1" onClick={(e) => e.stopPropagation()}>
+      <textarea
+        rows={2}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Agrega información nueva..."
+        className="w-full border rounded px-2 py-1 text-xs"
+      />
+      <div className="flex gap-1">
+        <button
+          onClick={handleUpdate}
+          disabled={submitting || !note.trim()}
+          className="bg-blue-600 text-white px-2 py-1 rounded text-xs disabled:opacity-50"
+        >
+          {submitting ? '...' : 'Enviar'}
+        </button>
+        <button
+          onClick={() => setOpen(false)}
+          className="text-gray-500 text-xs px-2"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function ReportMap({ onSelectReport }: ReportMapProps) {
@@ -230,7 +297,10 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
                     )}
 
                     <p className="text-gray-400 text-xs mt-1">
-                      {new Date(report.created_at).toLocaleString('es-VE')}
+                      Reportado {timeAgo(report.created_at)}
+                      {report.updated_at !== report.created_at && (
+                        <span> · Actualizado {timeAgo(report.updated_at)}</span>
+                      )}
                     </p>
 
                     {report.photo_url && (
@@ -240,6 +310,8 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
                         className="mt-2 rounded w-full max-h-32 object-cover"
                       />
                     )}
+
+                    <ReportUpdateButton reportId={report.id} onUpdated={fetchReports} />
                   </div>
                 </Popup>
               </CircleMarker>

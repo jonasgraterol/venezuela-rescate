@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
 import type { Report, ReportStatus } from '@/lib/types';
 import { URGENCY_CONFIG, STATUS_CONFIG, BUILDING_TYPES, SIGNS_OF_LIFE, HAZARDS_CONFIG } from '@/lib/types';
+import { timeAgo } from '@/lib/timeago';
 
 const STATUS_ORDER: ReportStatus[] = [
   'reportado',
@@ -186,7 +187,7 @@ export default function CoordinationPanel() {
                 {STATUS_CONFIG[report.status].label}
               </span>
               <span className="text-xs text-gray-400 ml-auto">
-                {new Date(report.created_at).toLocaleString('es-VE')}
+                {timeAgo(report.updated_at)}
               </span>
             </div>
             <p className="text-sm text-gray-800 line-clamp-2">{report.description}</p>
