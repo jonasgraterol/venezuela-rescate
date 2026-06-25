@@ -46,9 +46,9 @@ export async function POST(request: NextRequest) {
     hours_since_last_sign, hazards, location_detail,
   } = body;
 
-  if (!lat || !lng || !description || !urgency) {
+  if (!lat || !lng || !urgency) {
     return NextResponse.json(
-      { error: 'Campos requeridos: lat, lng, description, urgency' },
+      { error: 'Campos requeridos: lat, lng, urgency' },
       { status: 400 }
     );
   }

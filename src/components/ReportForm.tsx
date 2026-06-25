@@ -359,9 +359,8 @@ export default function ReportForm() {
 
       {/* DESCRIPTION */}
       <section>
-        <SectionLabel>Descripción</SectionLabel>
+        <SectionLabel>Descripción (opcional)</SectionLabel>
         <textarea
-          required
           rows={3}
           placeholder="Estado de la estructura, accesibilidad, detalles para rescatistas..."
           value={description}
