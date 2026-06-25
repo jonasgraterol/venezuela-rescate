@@ -3,26 +3,22 @@ import CoordinationPanel from '@/components/CoordinationPanel';
 
 export default function CoordinarPage() {
   return (
-    <div className="h-screen flex flex-col">
-      <header className="bg-gray-900 text-white px-4 py-3 flex items-center justify-between shrink-0">
+    <div className="h-screen flex flex-col bg-base">
+      <header className="bg-surface border-b border-border px-4 py-2.5 flex items-center justify-between shrink-0 z-10">
         <div className="flex items-center gap-3">
-          <Link href="/" className="text-xl font-bold hover:text-gray-300">
-            🆘 VenezuelaRescate
+          <Link href="/" className="text-sm font-bold text-text-primary tracking-tight hover:text-amber transition">
+            VENEZUELARESCATE
           </Link>
-          <span className="bg-gray-700 px-2 py-0.5 rounded text-xs">Panel de Coordinación</span>
+          <span className="bg-surface-raised border border-border px-2 py-0.5 rounded-md text-[10px] text-text-muted font-mono uppercase tracking-wider">
+            Coordinación
+          </span>
         </div>
         <div className="flex gap-2">
-          <Link
-            href="/reportar"
-            className="bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-red-700"
-          >
-            📢 Reportar
+          <Link href="/reportar" className="bg-amber text-base px-3 py-1.5 rounded-lg text-xs font-bold hover:brightness-110 transition">
+            Reportar
           </Link>
-          <Link
-            href="/"
-            className="bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-gray-600"
-          >
-            🗺️ Mapa
+          <Link href="/" className="bg-surface-raised border border-border text-text-secondary px-3 py-1.5 rounded-lg text-xs font-medium hover:text-text-primary transition">
+            Mapa
           </Link>
         </div>
       </header>

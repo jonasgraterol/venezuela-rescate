@@ -1,22 +1,102 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Emergency Operations Dark Theme */
+  --base: #0f1419;
+  --surface: #1a1f26;
+  --surface-raised: #242b33;
+  --surface-overlay: #2e363f;
+  --border: #3a434d;
+  --border-subtle: #2e363f;
+
+  /* Text */
+  --text-primary: #e8eaed;
+  --text-secondary: #9aa5b1;
+  --text-muted: #6b7785;
+
+  /* Emergency colors */
+  --amber: #f59e0b;
+  --amber-dim: #b45309;
+  --amber-glow: rgba(245, 158, 11, 0.15);
+  --red-alert: #ef4444;
+  --red-alert-dim: #b91c1c;
+  --red-glow: rgba(239, 68, 68, 0.12);
+  --green-safe: #22c55e;
+  --green-dim: #15803d;
+  --blue-info: #3b82f6;
+  --orange-high: #f97316;
+
+  /* Urgency map */
+  --urgency-critico: #ef4444;
+  --urgency-alto: #f97316;
+  --urgency-medio: #eab308;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-base: var(--base);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-amber: var(--amber);
+  --color-amber-dim: var(--amber-dim);
+  --color-red-alert: var(--red-alert);
+  --color-green-safe: var(--green-safe);
+  --color-blue-info: var(--blue-info);
+  --color-orange-high: var(--orange-high);
+  --font-sans: var(--font-dm-sans);
+  --font-mono: var(--font-mono);
 }
 
+/* Base styles */
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--base);
+  color: var(--text-primary);
 }
 
-/* Leaflet overrides for Next.js */
+/* Subtle noise texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Form inputs - dark theme */
+input[type="text"],
+input[type="number"],
+input[type="tel"],
+input[type="email"],
+input[type="password"],
+textarea,
+select {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text-primary) !important;
+  caret-color: var(--amber);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--amber) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px var(--amber-glow) !important;
+}
+
+/* Leaflet overrides for dark theme */
 .leaflet-container {
   width: 100%;
   height: 100%;
@@ -24,5 +104,72 @@ body {
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 0.5rem;
+  background: var(--surface-raised) !important;
+  color: var(--text-primary) !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+}
+
+.leaflet-popup-tip {
+  background: var(--surface-raised) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.leaflet-popup-close-button {
+  color: var(--text-secondary) !important;
+}
+
+/* Control overrides */
+.leaflet-control-zoom a {
+  background: var(--surface-raised) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(15, 20, 25, 0.8) !important;
+  color: var(--text-muted) !important;
+  font-size: 9px !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--text-muted) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--base);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+/* Pulsing animation for critical alerts */
+@keyframes pulse-amber {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.animate-pulse-amber {
+  animation: pulse-amber 2s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  50% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.7; }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2s ease-in-out infinite;
+}
+
+/* Tile filter for dark map */
+.leaflet-tile-pane {
+  filter: brightness(0.7) contrast(1.1) saturate(0.8);
 }

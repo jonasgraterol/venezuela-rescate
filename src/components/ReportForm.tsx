@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { createClient } from '@/lib/supabase';
 import type { Urgency, BuildingType, SignOfLife, Hazard, Report } from '@/lib/types';
@@ -15,11 +15,19 @@ import { timeAgo } from '@/lib/timeago';
 const LocationPicker = dynamic(() => import('@/components/LocationPicker'), {
   ssr: false,
   loading: () => (
-    <div className="h-[200px] bg-gray-100 rounded-lg flex items-center justify-center">
-      <p className="text-gray-400 text-sm">Cargando mapa...</p>
+    <div className="h-[200px] bg-surface rounded-xl flex items-center justify-center border border-border">
+      <div className="w-5 h-5 border-2 border-amber border-t-transparent rounded-full animate-spin" />
     </div>
   ),
 });
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">
+      {children}
+    </label>
+  );
+}
 
 export default function ReportForm() {
   const [lat, setLat] = useState<number | null>(null);
@@ -39,8 +47,6 @@ export default function ReportForm() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
-
-  // Duplicate detection
   const [nearbyReports, setNearbyReports] = useState<Report[]>([]);
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false);
 
@@ -53,13 +59,11 @@ export default function ReportForm() {
           Math.pow((r.lat - checkLat) * 111320, 2) +
           Math.pow((r.lng - checkLng) * 111320 * Math.cos(checkLat * Math.PI / 180), 2)
         );
-        return dist < 100; // Within 100 meters
+        return dist < 100;
       });
       setNearbyReports(nearby);
       setShowDuplicateWarning(nearby.length > 0);
-    } catch {
-      // silent fail
-    }
+    } catch { /* silent */ }
   }, []);
 
   function handleLocationChange(newLat: number, newLng: number) {
@@ -72,22 +76,18 @@ export default function ReportForm() {
     setSignsOfLife((prev) => {
       if (sign === 'ninguna') return ['ninguna'];
       const without = prev.filter((s) => s !== 'ninguna');
-      return without.includes(sign)
-        ? without.filter((s) => s !== sign)
-        : [...without, sign];
+      return without.includes(sign) ? without.filter((s) => s !== sign) : [...without, sign];
     });
   }
 
   function toggleHazard(hazard: Hazard) {
-    setHazards((prev) =>
-      prev.includes(hazard) ? prev.filter((h) => h !== hazard) : [...prev, hazard]
-    );
+    setHazards((prev) => prev.includes(hazard) ? prev.filter((h) => h !== hazard) : [...prev, hazard]);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!lat || !lng) {
-      setError('Se necesita la ubicación. Usa el GPS o arrastra el pin en el mapa.');
+      setError('Selecciona la ubicación en el mapa o usa el GPS.');
       return;
     }
     setSubmitting(true);
@@ -95,19 +95,13 @@ export default function ReportForm() {
 
     try {
       let photoUrl: string | null = null;
-
       if (photo) {
         const supabase = createClient();
         const ext = photo.name.split('.').pop();
         const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('report-photos')
-          .upload(fileName, photo);
-
+        const { error: uploadError } = await supabase.storage.from('report-photos').upload(fileName, photo);
         if (!uploadError) {
-          const { data: urlData } = supabase.storage
-            .from('report-photos')
-            .getPublicUrl(fileName);
+          const { data: urlData } = supabase.storage.from('report-photos').getPublicUrl(fileName);
           photoUrl = urlData.publicUrl;
         }
       }
@@ -116,8 +110,7 @@ export default function ReportForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          lat,
-          lng,
+          lat, lng,
           address: address || null,
           description,
           estimated_people: estimatedPeople,
@@ -137,7 +130,6 @@ export default function ReportForm() {
         const data = await res.json();
         throw new Error(data.error || 'Error al enviar reporte');
       }
-
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al enviar reporte');
@@ -148,11 +140,15 @@ export default function ReportForm() {
 
   if (submitted) {
     return (
-      <div className="text-center py-12 px-4">
-        <div className="text-6xl mb-4">✅</div>
-        <h2 className="text-2xl font-bold text-green-700 mb-2">Reporte enviado</h2>
-        <p className="text-gray-600 mb-6">
-          Tu reporte ha sido registrado. Los equipos de rescate podrán verlo en el mapa inmediatamente.
+      <div className="text-center py-16 px-4">
+        <div className="w-16 h-16 rounded-full bg-green-safe/20 flex items-center justify-center mx-auto mb-4">
+          <svg className="w-8 h-8 text-green-safe" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h2 className="text-xl font-bold text-text-primary mb-2">Reporte enviado</h2>
+        <p className="text-text-secondary text-sm mb-8">
+          Los equipos de rescate pueden verlo en el mapa ahora mismo.
         </p>
         <button
           onClick={() => {
@@ -168,7 +164,7 @@ export default function ReportForm() {
             setNearbyReports([]);
             setShowDuplicateWarning(false);
           }}
-          className="bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 active:scale-95 transition"
+          className="bg-surface-raised border border-border text-text-primary px-6 py-3 rounded-xl font-semibold hover:bg-surface-overlay transition active:scale-95"
         >
           Reportar otra ubicación
         </button>
@@ -177,95 +173,76 @@ export default function ReportForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Location - Map with draggable pin */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          📍 Ubicación del derrumbe *
-        </label>
-        <LocationPicker
-          lat={lat}
-          lng={lng}
-          onLocationChange={handleLocationChange}
-        />
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* LOCATION */}
+      <section className="space-y-2">
+        <SectionLabel>Ubicación del derrumbe</SectionLabel>
+        <LocationPicker lat={lat} lng={lng} onLocationChange={handleLocationChange} />
         <input
           type="text"
           placeholder="Dirección o referencia (ej: Av. Bolívar con Calle 5)"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          className="border rounded-lg px-3 py-3 text-base w-full mt-2"
+          className="border rounded-xl px-3.5 py-3 text-sm w-full"
         />
-      </div>
+      </section>
 
-      {/* Duplicate warning */}
+      {/* DUPLICATE WARNING */}
       {showDuplicateWarning && nearbyReports.length > 0 && (
-        <div className="bg-amber-50 border border-amber-300 rounded-lg p-3">
-          <p className="text-sm font-semibold text-amber-800 mb-2">
-            ⚠️ Ya hay {nearbyReports.length} reporte{nearbyReports.length > 1 ? 's' : ''} cerca de esta ubicación:
+        <div className="bg-amber/8 border border-amber/20 rounded-xl p-3 space-y-2">
+          <p className="text-xs font-semibold text-amber">
+            {nearbyReports.length} reporte{nearbyReports.length > 1 ? 's' : ''} cerca de aquí
           </p>
-          <div className="space-y-1 max-h-32 overflow-y-auto">
+          <div className="space-y-1 max-h-24 overflow-y-auto">
             {nearbyReports.map((r) => (
-              <div key={r.id} className="text-xs text-amber-700 bg-amber-100 rounded px-2 py-1">
-                <span className="font-medium">{r.description.slice(0, 80)}...</span>
-                <span className="text-amber-500 ml-1">({timeAgo(r.created_at)})</span>
+              <div key={r.id} className="text-[11px] text-text-secondary bg-surface rounded-lg px-2.5 py-1.5">
+                {r.description.slice(0, 80)}...
+                <span className="text-text-muted ml-1">({timeAgo(r.created_at)})</span>
               </div>
             ))}
           </div>
-          <p className="text-xs text-amber-600 mt-2">
-            Si estás reportando el mismo lugar, considera actualizar el reporte existente desde el mapa. Si es un lugar diferente, continúa.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowDuplicateWarning(false)}
-            className="text-xs text-amber-800 underline mt-1"
-          >
-            Entendido, es un reporte nuevo
+          <button type="button" onClick={() => setShowDuplicateWarning(false)} className="text-[11px] text-amber font-medium">
+            Es un reporte nuevo, continuar →
           </button>
         </div>
       )}
 
-      {/* Building type */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          🏗️ Tipo de estructura
-        </label>
+      {/* BUILDING TYPE */}
+      <section>
+        <SectionLabel>Tipo de estructura</SectionLabel>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {(Object.entries(BUILDING_TYPES) as [BuildingType, string][]).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setBuildingType(key)}
-              className={`py-3 px-3 rounded-lg text-sm font-medium border transition-all active:scale-95 ${
+              className={`py-3 px-3 rounded-xl text-sm font-medium border transition-all active:scale-95 ${
                 buildingType === key
-                  ? 'bg-gray-800 text-white border-gray-800'
-                  : 'bg-white text-gray-700 border-gray-300'
+                  ? 'bg-amber/15 text-amber border-amber/30'
+                  : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:border-text-muted'
               }`}
             >
               {label}
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Location detail */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1">
-          📍 ¿En qué parte de la estructura?
-        </label>
+      {/* LOCATION DETAIL */}
+      <section>
+        <SectionLabel>Ubicación dentro de la estructura</SectionLabel>
         <input
           type="text"
           placeholder="Ej: Piso 2, parte trasera, sótano..."
           value={locationDetail}
           onChange={(e) => setLocationDetail(e.target.value)}
-          className="border rounded-lg px-3 py-3 text-base w-full"
+          className="border rounded-xl px-3.5 py-3 text-sm w-full"
         />
-      </div>
+      </section>
 
-      {/* Signs of life */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          🔊 Señales de vida detectadas
-        </label>
+      {/* SIGNS OF LIFE */}
+      <section>
+        <SectionLabel>Señales de vida</SectionLabel>
         <div className="grid grid-cols-2 gap-2">
           {(Object.entries(SIGNS_OF_LIFE) as [SignOfLife, { label: string; icon: string }][]).map(
             ([key, config]) => (
@@ -273,66 +250,62 @@ export default function ReportForm() {
                 key={key}
                 type="button"
                 onClick={() => toggleSignOfLife(key)}
-                className={`py-3 px-3 rounded-lg text-sm font-medium border transition-all text-left active:scale-95 ${
+                className={`py-3 px-3 rounded-xl text-sm font-medium border transition-all text-left active:scale-95 ${
                   signsOfLife.includes(key)
                     ? key === 'ninguna'
-                      ? 'bg-gray-600 text-white border-gray-600'
-                      : 'bg-green-600 text-white border-green-600'
-                    : 'bg-white text-gray-700 border-gray-300'
+                      ? 'bg-red-alert/15 text-red-alert border-red-alert/30'
+                      : 'bg-green-safe/15 text-green-safe border-green-safe/30'
+                    : 'bg-surface border-border text-text-secondary hover:text-text-primary'
                 }`}
               >
-                {config.icon} {config.label}
+                <span className="mr-1">{config.icon}</span> {config.label}
               </button>
             )
           )}
         </div>
         {signsOfLife.length > 0 && !signsOfLife.includes('ninguna') && (
           <div className="mt-2">
-            <label className="block text-xs text-gray-500 mb-1">
-              ¿Hace cuántas horas escuchaste/viste señales?
-            </label>
+            <label className="block text-[11px] text-text-muted mb-1">Horas desde última señal</label>
             <input
               type="number"
               min={0}
               inputMode="numeric"
-              placeholder="Horas (0 = hace un momento)"
+              placeholder="0 = ahora mismo"
               value={hoursSinceLastSign}
               onChange={(e) => setHoursSinceLastSign(e.target.value ? parseInt(e.target.value) : '')}
-              className="border rounded-lg px-3 py-3 text-base w-40"
+              className="border rounded-xl px-3.5 py-3 text-sm w-32"
             />
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Estimated people */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1">
-          👥 Personas estimadas atrapadas *
-        </label>
-        <div className="flex items-center gap-3">
+      {/* PEOPLE COUNT */}
+      <section>
+        <SectionLabel>Personas atrapadas (estimado)</SectionLabel>
+        <div className="flex items-center gap-4">
           <button
             type="button"
             onClick={() => setEstimatedPeople(Math.max(1, estimatedPeople - 1))}
-            className="w-12 h-12 rounded-lg border text-xl font-bold active:bg-gray-200 transition"
+            className="w-12 h-12 rounded-xl bg-surface border border-border text-text-primary text-xl font-bold active:bg-surface-raised transition"
           >
-            -
+            −
           </button>
-          <span className="text-2xl font-bold w-12 text-center">{estimatedPeople}</span>
+          <span className="text-3xl font-extrabold text-text-primary w-12 text-center font-mono">
+            {estimatedPeople}
+          </span>
           <button
             type="button"
             onClick={() => setEstimatedPeople(estimatedPeople + 1)}
-            className="w-12 h-12 rounded-lg border text-xl font-bold active:bg-gray-200 transition"
+            className="w-12 h-12 rounded-xl bg-surface border border-border text-text-primary text-xl font-bold active:bg-surface-raised transition"
           >
             +
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Urgency */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          🚨 Nivel de urgencia *
-        </label>
+      {/* URGENCY */}
+      <section>
+        <SectionLabel>Urgencia</SectionLabel>
         <div className="flex gap-2">
           {(Object.entries(URGENCY_CONFIG) as [Urgency, typeof URGENCY_CONFIG[Urgency]][]).map(
             ([key, config]) => (
@@ -340,25 +313,29 @@ export default function ReportForm() {
                 key={key}
                 type="button"
                 onClick={() => setUrgency(key)}
-                className={`flex-1 py-3 rounded-lg font-bold text-white transition-all active:scale-95 ${
-                  config.color
-                } ${urgency === key ? 'ring-4 ring-offset-2 ring-gray-800 scale-105' : 'opacity-60'}`}
+                className={`flex-1 py-3.5 rounded-xl font-bold text-sm transition-all active:scale-95 ${
+                  urgency === key
+                    ? 'text-white shadow-lg scale-[1.02]'
+                    : 'bg-surface border border-border text-text-muted'
+                }`}
+                style={urgency === key ? {
+                  background: config.mapColor,
+                  boxShadow: `0 0 24px ${config.mapColor}44`,
+                } : undefined}
               >
                 {config.label}
               </button>
             )
           )}
         </div>
-        <p className="text-xs text-gray-400 mt-1">
-          Crítico = peligro inmediato. Alto = atrapados estables. Medio = posiblemente atrapados.
+        <p className="text-[11px] text-text-muted mt-1.5">
+          Crítico = peligro inmediato · Alto = atrapados estables · Medio = posiblemente atrapados
         </p>
-      </div>
+      </section>
 
-      {/* Hazards */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">
-          ⚠️ Peligros en la zona
-        </label>
+      {/* HAZARDS */}
+      <section>
+        <SectionLabel>Peligros en la zona</SectionLabel>
         <div className="grid grid-cols-2 gap-2">
           {(Object.entries(HAZARDS_CONFIG) as [Hazard, { label: string; icon: string }][]).map(
             ([key, config]) => (
@@ -366,82 +343,81 @@ export default function ReportForm() {
                 key={key}
                 type="button"
                 onClick={() => toggleHazard(key)}
-                className={`py-3 px-3 rounded-lg text-sm font-medium border transition-all active:scale-95 ${
+                className={`py-3 px-3 rounded-xl text-sm font-medium border transition-all active:scale-95 ${
                   hazards.includes(key)
-                    ? 'bg-red-600 text-white border-red-600'
-                    : 'bg-white text-gray-700 border-gray-300'
+                    ? 'bg-red-alert/15 text-red-alert border-red-alert/30'
+                    : 'bg-surface border-border text-text-secondary hover:text-text-primary'
                 }`}
               >
-                {config.icon} {config.label}
+                <span className="mr-1">{config.icon}</span> {config.label}
               </button>
             )
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Description */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1">
-          📝 Descripción *
-        </label>
+      {/* DESCRIPTION */}
+      <section>
+        <SectionLabel>Descripción</SectionLabel>
         <textarea
           required
           rows={3}
-          placeholder="Describe lo que ves: estado de la estructura, accesibilidad, detalles para rescatistas..."
+          placeholder="Estado de la estructura, accesibilidad, detalles para rescatistas..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="border rounded-lg px-3 py-3 text-base w-full"
+          className="border rounded-xl px-3.5 py-3 text-sm w-full"
         />
-      </div>
+      </section>
 
-      {/* Photo */}
-      <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-1">
-          📷 Foto del lugar
+      {/* PHOTO */}
+      <section>
+        <SectionLabel>Foto del lugar</SectionLabel>
+        <label className="flex items-center gap-3 bg-surface border border-border border-dashed rounded-xl px-4 py-3 cursor-pointer hover:border-text-muted transition">
+          <svg className="w-5 h-5 text-text-muted shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span className="text-sm text-text-muted">{photo ? photo.name : 'Tomar o subir foto'}</span>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            className="hidden"
+          />
         </label>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-          className="text-sm w-full"
-        />
-      </div>
+      </section>
 
-      {/* Reporter info */}
-      <div className="border-t pt-4">
-        <p className="text-sm text-gray-500 mb-2">Tu contacto (opcional)</p>
+      {/* CONTACT */}
+      <section className="border-t border-border pt-5">
+        <SectionLabel>Tu contacto (opcional)</SectionLabel>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input
-            type="text"
-            placeholder="Tu nombre"
-            value={reporterName}
-            onChange={(e) => setReporterName(e.target.value)}
-            className="border rounded-lg px-3 py-3 text-base"
-          />
-          <input
-            type="tel"
-            placeholder="Tu teléfono"
-            inputMode="tel"
-            value={reporterPhone}
-            onChange={(e) => setReporterPhone(e.target.value)}
-            className="border rounded-lg px-3 py-3 text-base"
-          />
+          <input type="text" placeholder="Nombre" value={reporterName} onChange={(e) => setReporterName(e.target.value)} className="border rounded-xl px-3.5 py-3 text-sm" />
+          <input type="tel" inputMode="tel" placeholder="Teléfono" value={reporterPhone} onChange={(e) => setReporterPhone(e.target.value)} className="border rounded-xl px-3.5 py-3 text-sm" />
         </div>
-      </div>
+      </section>
 
+      {/* ERROR */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-red-alert/10 border border-red-alert/20 text-red-alert px-4 py-3 rounded-xl text-sm">
           {error}
         </div>
       )}
 
+      {/* SUBMIT */}
       <button
         type="submit"
         disabled={submitting}
-        className="w-full bg-red-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-red-700 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition sticky bottom-4"
+        className="w-full bg-amber text-base py-4 rounded-xl font-extrabold text-base hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_0_32px_rgba(245,158,11,0.3)] sticky bottom-3 z-10"
       >
-        {submitting ? 'Enviando...' : '🆘 ENVIAR REPORTE'}
+        {submitting ? (
+          <span className="flex items-center justify-center gap-2">
+            <span className="w-4 h-4 border-2 border-base border-t-transparent rounded-full animate-spin" />
+            Enviando...
+          </span>
+        ) : (
+          'ENVIAR REPORTE'
+        )}
       </button>
     </form>
   );
