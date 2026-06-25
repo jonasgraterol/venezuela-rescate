@@ -53,7 +53,8 @@ export default function ReportForm() {
   const checkNearbyReports = useCallback(async (checkLat: number, checkLng: number) => {
     try {
       const res = await fetch(`/api/reports?active=true`);
-      const allReports: Report[] = await res.json();
+      const raw = await res.json();
+      const allReports: Report[] = Array.isArray(raw) ? raw : [];
       const nearby = allReports.filter((r) => {
         const dist = Math.sqrt(
           Math.pow((r.lat - checkLat) * 111320, 2) +

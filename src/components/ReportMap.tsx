@@ -140,7 +140,9 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
       }
       const res = await fetch(`/api/reports?${params}`);
       const data = await res.json();
-      setReports(data);
+      if (Array.isArray(data)) {
+        setReports(data);
+      }
     } catch {
       // retry next interval
     } finally {
