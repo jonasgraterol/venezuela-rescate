@@ -40,7 +40,11 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerSupabase();
   const body = await request.json();
 
-  const { lat, lng, address, description, estimated_people, urgency, photo_url, reporter_name, reporter_phone } = body;
+  const {
+    lat, lng, address, description, estimated_people, urgency, photo_url,
+    reporter_name, reporter_phone, building_type, signs_of_life,
+    hours_since_last_sign, hazards, location_detail,
+  } = body;
 
   if (!lat || !lng || !description || !urgency) {
     return NextResponse.json(
@@ -61,6 +65,11 @@ export async function POST(request: NextRequest) {
       photo_url,
       reporter_name,
       reporter_phone,
+      building_type: building_type || null,
+      signs_of_life: signs_of_life || null,
+      hours_since_last_sign: hours_since_last_sign ?? null,
+      hazards: hazards || null,
+      location_detail: location_detail || null,
     })
     .select()
     .single();

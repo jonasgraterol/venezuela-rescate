@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
+import L from 'leaflet';
 import type { Report, Urgency } from '@/lib/types';
-import { URGENCY_CONFIG, STATUS_CONFIG } from '@/lib/types';
+import { URGENCY_CONFIG, STATUS_CONFIG, BUILDING_TYPES, SIGNS_OF_LIFE, HAZARDS_CONFIG } from '@/lib/types';
 import 'leaflet/dist/leaflet.css';
 
 function FitBounds({ reports }: { reports: Report[] }) {
@@ -23,6 +25,42 @@ function FitBounds({ reports }: { reports: Report[] }) {
 
 interface ReportMapProps {
   onSelectReport?: (report: Report) => void;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function createClusterIcon(cluster: any) {
+  const childCount = cluster.getChildCount();
+  let size = 'small';
+  let color = '#f97316'; // orange
+
+  if (childCount >= 20) {
+    size = 'large';
+    color = '#dc2626'; // red
+  } else if (childCount >= 5) {
+    size = 'medium';
+    color = '#ea580c'; // dark orange
+  }
+
+  const dimensions = size === 'large' ? 56 : size === 'medium' ? 46 : 36;
+
+  return L.divIcon({
+    html: `<div style="
+      background: ${color};
+      color: white;
+      border-radius: 50%;
+      width: ${dimensions}px;
+      height: ${dimensions}px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: ${size === 'large' ? '18px' : '14px'};
+      border: 3px solid white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    ">${childCount}</div>`,
+    className: '',
+    iconSize: L.point(dimensions, dimensions),
+  });
 }
 
 export default function ReportMap({ onSelectReport }: ReportMapProps) {
@@ -48,21 +86,36 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
 
   useEffect(() => {
     fetchReports();
-    const interval = setInterval(fetchReports, 15000); // Refresh every 15s
+    const interval = setInterval(fetchReports, 15000);
     return () => clearInterval(interval);
   }, [filterUrgency]);
 
   const activeReports = reports.filter((r) => !['rescatado', 'fallecido'].includes(r.status));
 
+  const totalPeople = useMemo(
+    () => activeReports.reduce((sum, r) => sum + r.estimated_people, 0),
+    [activeReports]
+  );
+
+  const criticoCount = useMemo(
+    () => activeReports.filter((r) => r.urgency === 'critico').length,
+    [activeReports]
+  );
+
   return (
     <div className="relative w-full h-full">
-      {/* Filters */}
-      <div className="absolute top-3 left-3 z-[1000] bg-white/95 backdrop-blur rounded-lg shadow-lg p-3 space-y-2">
-        <div className="flex items-center gap-2 text-sm font-bold">
-          <span className="text-red-600">🆘</span>
-          <span>{activeReports.length} reportes activos</span>
+      {/* Stats + Filters Panel */}
+      <div className="absolute top-3 left-3 z-[1000] bg-white/95 backdrop-blur rounded-lg shadow-lg p-3 space-y-2 max-w-[280px]">
+        <div className="text-sm font-bold text-gray-900">
+          🆘 {activeReports.length} reportes activos
         </div>
-        <div className="flex gap-1">
+        <div className="flex gap-3 text-xs text-gray-600">
+          <span>👥 ~{totalPeople} personas</span>
+          {criticoCount > 0 && (
+            <span className="text-red-600 font-bold">🔴 {criticoCount} críticos</span>
+          )}
+        </div>
+        <div className="flex gap-1 flex-wrap">
           <button
             onClick={() => setFilterUrgency('all')}
             className={`px-2 py-1 rounded text-xs font-semibold ${
@@ -85,6 +138,9 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
             )
           )}
         </div>
+        <p className="text-[10px] text-gray-400">
+          Los círculos numerados agrupan reportes cercanos. Haz zoom para ver cada uno.
+        </p>
       </div>
 
       {loading ? (
@@ -93,7 +149,7 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
         </div>
       ) : (
         <MapContainer
-          center={[10.4806, -66.9036]} // Caracas default
+          center={[10.4806, -66.9036]}
           zoom={8}
           className="w-full h-full"
           style={{ height: '100%', width: '100%' }}
@@ -103,56 +159,92 @@ export default function ReportMap({ onSelectReport }: ReportMapProps) {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FitBounds reports={reports} />
-          {reports.map((report) => (
-            <CircleMarker
-              key={report.id}
-              center={[report.lat, report.lng]}
-              radius={report.urgency === 'critico' ? 12 : report.urgency === 'alto' ? 9 : 7}
-              pathOptions={{
-                color: URGENCY_CONFIG[report.urgency].mapColor,
-                fillColor: URGENCY_CONFIG[report.urgency].mapColor,
-                fillOpacity: 0.8,
-                weight: 2,
-              }}
-              eventHandlers={{
-                click: () => onSelectReport?.(report),
-              }}
-            >
-              <Popup>
-                <div className="text-sm max-w-[250px]">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded text-xs text-white font-bold ${URGENCY_CONFIG[report.urgency].color}`}
-                    >
-                      {URGENCY_CONFIG[report.urgency].label}
-                    </span>
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded text-xs text-white ${STATUS_CONFIG[report.status].color}`}
-                    >
-                      {STATUS_CONFIG[report.status].label}
-                    </span>
+          <MarkerClusterGroup
+            chunkedLoading
+            iconCreateFunction={createClusterIcon}
+            maxClusterRadius={60}
+            spiderfyOnMaxZoom
+            showCoverageOnHover={false}
+            disableClusteringAtZoom={16}
+          >
+            {reports.map((report) => (
+              <CircleMarker
+                key={report.id}
+                center={[report.lat, report.lng]}
+                radius={report.urgency === 'critico' ? 12 : report.urgency === 'alto' ? 9 : 7}
+                pathOptions={{
+                  color: URGENCY_CONFIG[report.urgency].mapColor,
+                  fillColor: URGENCY_CONFIG[report.urgency].mapColor,
+                  fillOpacity: 0.8,
+                  weight: 2,
+                }}
+                eventHandlers={{
+                  click: () => onSelectReport?.(report),
+                }}
+              >
+                <Popup>
+                  <div className="text-sm max-w-[280px]">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-xs text-white font-bold ${URGENCY_CONFIG[report.urgency].color}`}
+                      >
+                        {URGENCY_CONFIG[report.urgency].label}
+                      </span>
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-xs text-white ${STATUS_CONFIG[report.status].color}`}
+                      >
+                        {STATUS_CONFIG[report.status].label}
+                      </span>
+                    </div>
+
+                    <p className="font-semibold mb-1">
+                      👥 ~{report.estimated_people} persona{report.estimated_people > 1 ? 's' : ''} atrapada{report.estimated_people > 1 ? 's' : ''}
+                    </p>
+
+                    {report.building_type && (
+                      <p className="text-xs text-gray-600 mb-1">
+                        🏗️ {BUILDING_TYPES[report.building_type]}
+                        {report.location_detail && ` — ${report.location_detail}`}
+                      </p>
+                    )}
+
+                    {report.signs_of_life && report.signs_of_life.length > 0 && (
+                      <p className="text-xs mb-1">
+                        {report.signs_of_life.map((s) => `${SIGNS_OF_LIFE[s]?.icon || ''} ${SIGNS_OF_LIFE[s]?.label || s}`).join(', ')}
+                        {report.hours_since_last_sign != null && (
+                          <span className="text-gray-500"> (hace {report.hours_since_last_sign}h)</span>
+                        )}
+                      </p>
+                    )}
+
+                    {report.hazards && report.hazards.length > 0 && (
+                      <p className="text-xs text-red-600 mb-1">
+                        ⚠️ {report.hazards.map((h) => HAZARDS_CONFIG[h]?.label || h).join(', ')}
+                      </p>
+                    )}
+
+                    <p className="text-gray-700 mb-1">{report.description}</p>
+
+                    {report.address && (
+                      <p className="text-gray-500 text-xs">📍 {report.address}</p>
+                    )}
+
+                    <p className="text-gray-400 text-xs mt-1">
+                      {new Date(report.created_at).toLocaleString('es-VE')}
+                    </p>
+
+                    {report.photo_url && (
+                      <img
+                        src={report.photo_url}
+                        alt="Foto del reporte"
+                        className="mt-2 rounded w-full max-h-32 object-cover"
+                      />
+                    )}
                   </div>
-                  <p className="font-semibold mb-1">
-                    👥 ~{report.estimated_people} persona{report.estimated_people > 1 ? 's' : ''}
-                  </p>
-                  <p className="text-gray-700 mb-1">{report.description}</p>
-                  {report.address && (
-                    <p className="text-gray-500 text-xs">📍 {report.address}</p>
-                  )}
-                  <p className="text-gray-400 text-xs mt-1">
-                    {new Date(report.created_at).toLocaleString('es-VE')}
-                  </p>
-                  {report.photo_url && (
-                    <img
-                      src={report.photo_url}
-                      alt="Foto del reporte"
-                      className="mt-2 rounded w-full max-h-32 object-cover"
-                    />
-                  )}
-                </div>
-              </Popup>
-            </CircleMarker>
-          ))}
+                </Popup>
+              </CircleMarker>
+            ))}
+          </MarkerClusterGroup>
         </MapContainer>
       )}
     </div>

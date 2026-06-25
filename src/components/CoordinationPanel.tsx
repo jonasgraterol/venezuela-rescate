@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
 import type { Report, ReportStatus } from '@/lib/types';
-import { URGENCY_CONFIG, STATUS_CONFIG } from '@/lib/types';
+import { URGENCY_CONFIG, STATUS_CONFIG, BUILDING_TYPES, SIGNS_OF_LIFE, HAZARDS_CONFIG } from '@/lib/types';
 
 const STATUS_ORDER: ReportStatus[] = [
   'reportado',
@@ -227,7 +227,41 @@ export default function CoordinationPanel() {
                   <span className="ml-2">{selectedReport.address}</span>
                 </div>
               )}
+              {selectedReport.building_type && (
+                <div>
+                  <span className="text-gray-500">Estructura:</span>
+                  <span className="ml-2">{BUILDING_TYPES[selectedReport.building_type]}</span>
+                </div>
+              )}
+              {selectedReport.location_detail && (
+                <div>
+                  <span className="text-gray-500">Ubicación:</span>
+                  <span className="ml-2">{selectedReport.location_detail}</span>
+                </div>
+              )}
             </div>
+
+            {/* Rescue-critical info */}
+            {selectedReport.signs_of_life && selectedReport.signs_of_life.length > 0 && (
+              <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                <p className="text-sm font-semibold text-green-800 mb-1">Señales de vida:</p>
+                <p className="text-sm">
+                  {selectedReport.signs_of_life.map((s) => `${SIGNS_OF_LIFE[s]?.icon || ''} ${SIGNS_OF_LIFE[s]?.label || s}`).join(', ')}
+                  {selectedReport.hours_since_last_sign != null && (
+                    <span className="text-gray-500"> (hace {selectedReport.hours_since_last_sign}h)</span>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {selectedReport.hazards && selectedReport.hazards.length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                <p className="text-sm font-semibold text-red-800 mb-1">Peligros en la zona:</p>
+                <p className="text-sm">
+                  {selectedReport.hazards.map((h) => `${HAZARDS_CONFIG[h]?.icon || ''} ${HAZARDS_CONFIG[h]?.label || h}`).join(', ')}
+                </p>
+              </div>
+            )}
 
             <div>
               <p className="text-gray-500 text-sm mb-1">Descripción:</p>
